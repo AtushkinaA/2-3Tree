@@ -1,0 +1,528 @@
+package org.example;
+import java.util.*;
+
+class Node {
+    int[] keys;
+    Node[] children;
+    int size;
+    boolean isLeaf;
+
+    static long comparisons = 0;
+    static long assignments = 0;
+
+    public Node(boolean isLeaf) {
+        this.keys = new int[3];
+        this.children = new Node[4];
+        this.size = 0;
+        this.isLeaf = isLeaf;
+        assignments += 4;
+    }
+
+    static void resetCounters() {
+        comparisons = 0;
+        assignments = 0;
+    }
+}
+
+class TwoThreeTree {
+    private Node root;
+    private int size;
+
+    public TwoThreeTree() {
+        this.root = null;
+        this.size = 0;
+    }
+
+    // Поиск элемента
+    public boolean search(int key) {
+        return searchNode(root, key);
+    }
+
+    private boolean searchNode(Node node, int key) {
+        if (node == null) {
+            Node.comparisons++;
+            return false;
+        }
+
+        int i = 0;
+        while (i < node.size && key > node.keys[i]) {
+            Node.comparisons++;
+            i++;
+        }
+
+        Node.comparisons++;
+        if (i < node.size && key == node.keys[i]) {
+            return true;
+        }
+
+        if (node.isLeaf) {
+            return false;
+        }
+
+        return searchNode(node.children[i], key);
+    }
+
+    // Вставка элемента
+    public void insert(int key) {
+        if (root == null) {
+            root = new Node(true);
+            root.keys[0] = key;
+            root.size = 1;
+            Node.assignments += 3;
+            size++;
+        } else {
+            Node newRoot = insertNode(root, key);
+            if (newRoot != null) {
+                root = newRoot;
+                Node.assignments++;
+            }
+            size++;
+        }
+    }
+
+    private Node insertNode(Node node, int key) {
+        for (int i = 0; i < node.size; i++) {
+            Node.comparisons++;
+            if (key == node.keys[i]) {
+                return null;
+            }
+        }
+
+        if (node.isLeaf) {
+            return insertIntoLeaf(node, key);
+        }
+
+        int childIndex = node.size;
+        for (int i = 0; i < node.size; i++) {
+            Node.comparisons++;
+            if (key < node.keys[i]) {
+                childIndex = i;
+                break;
+            }
+        }
+
+        Node childResult = insertNode(node.children[childIndex], key);
+
+        if (childResult != null) {
+            Node.comparisons++;
+            return insertKeyIntoNode(node, childResult.keys[0], childResult);
+        }
+
+        return null;
+    }
+
+    private Node insertIntoLeaf(Node node, int key) {
+        int insertPos = 0;
+        while (insertPos < node.size && node.keys[insertPos] < key) {
+            Node.comparisons++;
+            insertPos++;
+        }
+
+        for (int i = node.size; i > insertPos; i--) {
+            node.keys[i] = node.keys[i - 1];
+            Node.assignments++;
+        }
+
+        node.keys[insertPos] = key;
+        node.size++;
+        Node.assignments += 2;
+
+        if (node.size == 3) {
+            Node.comparisons++;
+            return splitNode(node);
+        }
+
+        return null;
+    }
+
+    private Node insertKeyIntoNode(Node node, int key, Node childNode) {
+        int insertPos = 0;
+        while (insertPos < node.size && node.keys[insertPos] < key) {
+            Node.comparisons++;
+            insertPos++;
+        }
+
+        for (int i = node.size; i > insertPos; i--) {
+            node.keys[i] = node.keys[i - 1];
+            node.children[i + 1] = node.children[i];
+            Node.assignments += 2;
+        }
+
+        node.keys[insertPos] = key;
+        node.children[insertPos] = childNode.children[0];
+        node.children[insertPos + 1] = childNode.children[1];
+        node.size++;
+        Node.assignments += 5;
+
+        if (node.size == 3) {
+            Node.comparisons++;
+            return splitNode(node);
+        }
+
+        return null;
+    }
+
+    private Node splitNode(Node node) {
+        Node newNode = new Node(node.isLeaf);
+        Node.assignments++;
+
+        Node parentNode = new Node(false);
+        parentNode.keys[0] = node.keys[1];
+        parentNode.size = 1;
+        Node.assignments += 3;
+
+        Node leftChild = new Node(node.isLeaf);
+        leftChild.keys[0] = node.keys[0];
+        leftChild.size = 1;
+        if (!node.isLeaf) {
+            leftChild.children[0] = node.children[0];
+            leftChild.children[1] = node.children[1];
+            Node.assignments += 2;
+        }
+        Node.assignments += 2;
+
+        Node rightChild = new Node(node.isLeaf);
+        rightChild.keys[0] = node.keys[2];
+        rightChild.size = 1;
+        if (!node.isLeaf) {
+            rightChild.children[0] = node.children[2];
+            rightChild.children[1] = node.children[3];
+            Node.assignments += 2;
+        }
+        Node.assignments += 2;
+
+        parentNode.children[0] = leftChild;
+        parentNode.children[1] = rightChild;
+        Node.assignments += 2;
+
+        return parentNode;
+    }
+
+    // Удаление элемента
+    public boolean delete(int key) {
+        if (root == null) {
+            Node.comparisons++;
+            return false;
+        }
+
+        boolean deleted = deleteNode(root, key);
+
+        if (root.size == 0 && !root.isLeaf && root.children[0] != null) {
+            root = root.children[0];
+            Node.assignments++;
+        }
+
+        if (deleted) size--;
+        return deleted;
+    }
+
+    private boolean deleteNode(Node node, int key) {
+        int pos = 0;
+        while (pos < node.size && key > node.keys[pos]) {
+            Node.comparisons++;
+            pos++;
+        }
+
+        if (pos < node.size && key == node.keys[pos]) {
+            Node.comparisons++;
+            if (node.isLeaf) {
+                return removeFromLeaf(node, pos);
+            } else {
+                return removeFromInternal(node, pos, key);
+            }
+        }
+
+        if (node.isLeaf) {
+            Node.comparisons++;
+            return false;
+        }
+
+        boolean deleted = deleteNode(node.children[pos], key);
+
+        if (deleted && node.children[pos].size == 0) {
+            Node.comparisons++;
+            fixChild(node, pos);
+        }
+
+        return deleted;
+    }
+
+    private boolean removeFromLeaf(Node node, int pos) {
+        for (int i = pos; i < node.size - 1; i++) {
+            node.keys[i] = node.keys[i + 1];
+            Node.assignments++;
+        }
+        node.size--;
+        Node.assignments++;
+        return true;
+    }
+
+    private boolean removeFromInternal(Node node, int pos, int key) {
+        if (node.children[pos] != null && node.children[pos].size > 1) {
+            int predecessor = findMax(node.children[pos]);
+            Node.assignments++;
+            node.keys[pos] = predecessor;
+            Node.assignments++;
+            boolean deleted = deleteNode(node.children[pos], predecessor);
+
+            if (deleted && node.children[pos].size == 0) {
+                Node.comparisons++;
+                fixChild(node, pos);
+            }
+            return deleted;
+        } else if (node.children[pos + 1] != null && node.children[pos + 1].size > 1) {
+            int successor = findMin(node.children[pos + 1]);
+            Node.assignments++;
+            node.keys[pos] = successor;
+            Node.assignments++;
+            boolean deleted = deleteNode(node.children[pos + 1], successor);
+
+            if (deleted && node.children[pos + 1].size == 0) {
+                Node.comparisons++;
+                fixChild(node, pos + 1);
+            }
+            return deleted;
+        } else {
+            mergeChildren(node, pos);
+            return deleteNode(node.children[pos], key);
+        }
+    }
+
+    private int findMax(Node node) {
+        if (node == null) {
+            return -1;
+        }
+
+        Node.comparisons++;
+        while (!node.isLeaf && node.children[node.size] != null) {
+            node = node.children[node.size];
+            Node.comparisons++;
+        }
+
+        if (node.size == 0) {
+            return -1;
+        }
+
+        return node.keys[node.size - 1];
+    }
+
+    private int findMin(Node node) {
+        if (node == null) {
+            return -1;
+        }
+
+        Node.comparisons++;
+        while (!node.isLeaf && node.children[0] != null) {
+            node = node.children[0];
+            Node.comparisons++;
+        }
+
+        if (node.size == 0) {
+            return -1;
+        }
+
+        return node.keys[0];
+    }
+
+    private void mergeChildren(Node parent, int pos) {
+        Node leftChild = parent.children[pos];
+        Node rightChild = parent.children[pos + 1];
+
+        leftChild.keys[leftChild.size] = parent.keys[pos];
+        Node.assignments++;
+
+        for (int i = 0; i < rightChild.size; i++) {
+            leftChild.keys[leftChild.size + 1 + i] = rightChild.keys[i];
+            Node.assignments++;
+        }
+
+        if (!leftChild.isLeaf) {
+            for (int i = 0; i <= rightChild.size; i++) {
+                leftChild.children[leftChild.size + 1 + i] = rightChild.children[i];
+                Node.assignments++;
+            }
+        }
+
+        leftChild.size += rightChild.size + 1;
+        Node.assignments++;
+
+        for (int i = pos; i < parent.size - 1; i++) {
+            parent.keys[i] = parent.keys[i + 1];
+            parent.children[i + 1] = parent.children[i + 2];
+            Node.assignments += 2;
+        }
+        parent.size--;
+        Node.assignments++;
+
+        if (leftChild.size == 3) {
+            Node.comparisons++;
+            Node splitResult = splitNode(leftChild);
+
+            for (int i = parent.size; i > pos; i--) {
+                parent.keys[i] = parent.keys[i - 1];
+                parent.children[i + 1] = parent.children[i];
+                Node.assignments += 2;
+            }
+
+            parent.keys[pos] = splitResult.keys[0];
+            parent.children[pos] = splitResult.children[0];
+            parent.children[pos + 1] = splitResult.children[1];
+            parent.size++;
+            Node.assignments += 5;
+        }
+    }
+
+    private void fixChild(Node parent, int pos) {
+        if (pos > 0 && parent.children[pos - 1].size > 1) {
+            rotateRight(parent, pos);
+        } else if (pos < parent.size && parent.children[pos + 1].size > 1) {
+            rotateLeft(parent, pos);
+        } else {
+            if (pos > 0) {
+                mergeChildren(parent, pos - 1);
+            } else {
+                mergeChildren(parent, pos);
+            }
+        }
+    }
+
+    private void rotateRight(Node parent, int pos) {
+        Node child = parent.children[pos];
+        Node leftSibling = parent.children[pos - 1];
+
+        for (int i = child.size; i > 0; i--) {
+            child.keys[i] = child.keys[i - 1];
+            Node.assignments++;
+        }
+
+        if (!child.isLeaf) {
+            for (int i = child.size + 1; i > 0; i--) {
+                child.children[i] = child.children[i - 1];
+                Node.assignments++;
+            }
+        }
+
+        child.keys[0] = parent.keys[pos - 1];
+        Node.assignments++;
+
+        if (!child.isLeaf) {
+            child.children[0] = leftSibling.children[leftSibling.size];
+            Node.assignments++;
+        }
+
+        child.size++;
+        Node.assignments++;
+
+        parent.keys[pos - 1] = leftSibling.keys[leftSibling.size - 1];
+        Node.assignments++;
+
+        leftSibling.size--;
+        Node.assignments++;
+    }
+
+    private void rotateLeft(Node parent, int pos) {
+        Node child = parent.children[pos];
+        Node rightSibling = parent.children[pos + 1];
+
+        child.keys[child.size] = parent.keys[pos];
+        Node.assignments++;
+
+        if (!child.isLeaf) {
+            child.children[child.size + 1] = rightSibling.children[0];
+            Node.assignments++;
+        }
+
+        child.size++;
+        Node.assignments++;
+
+        parent.keys[pos] = rightSibling.keys[0];
+        Node.assignments++;
+
+        for (int i = 0; i < rightSibling.size - 1; i++) {
+            rightSibling.keys[i] = rightSibling.keys[i + 1];
+            Node.assignments++;
+        }
+
+        if (!rightSibling.isLeaf) {
+            for (int i = 0; i < rightSibling.size; i++) {
+                rightSibling.children[i] = rightSibling.children[i + 1];
+                Node.assignments++;
+            }
+        }
+
+        rightSibling.size--;
+        Node.assignments++;
+    }
+}
+
+public class TwoThreeTreeTest {
+    public static void main(String[] args) {
+        TwoThreeTree tree = new TwoThreeTree();
+        Random random = new Random(42);
+        int[] numbers = new int[10000];
+        for (int i = 0; i < 10000; i++) {
+            numbers[i] = random.nextInt(100000);
+        }
+
+        // Вставка
+        Node.resetCounters();
+        long insertStartTime = System.nanoTime();
+
+        for (int i = 0; i < 10000; i++) {
+            tree.insert(numbers[i]);
+        }
+
+        long insertEndTime = System.nanoTime();
+        long totalInsertTime = insertEndTime - insertStartTime;
+        long totalInsertComparisons = Node.comparisons;
+        long totalInsertAssignments = Node.assignments;
+
+        // Поиск
+        Node.resetCounters();
+        long searchStartTime = System.nanoTime();
+
+        for (int i = 0; i < 100; i++) {
+            int searchKey = numbers[random.nextInt(10000)];
+            tree.search(searchKey);
+        }
+
+        long searchEndTime = System.nanoTime();
+        long totalSearchTime = searchEndTime - searchStartTime;
+        long totalSearchComparisons = Node.comparisons;
+        long totalSearchAssignments = Node.assignments;
+
+        // Удаление
+        Node.resetCounters();
+        long deleteStartTime = System.nanoTime();
+        int successfulDeletes = 0;
+
+        for (int i = 0; i < 1000; i++) {
+            int deleteKey = numbers[random.nextInt(10000)];
+            if (tree.delete(deleteKey)) {
+                successfulDeletes++;
+            }
+        }
+
+        long deleteEndTime = System.nanoTime();
+        long totalDeleteTime = deleteEndTime - deleteStartTime;
+        long totalDeleteComparisons = Node.comparisons;
+        long totalDeleteAssignments = Node.assignments;
+
+        // Статистика
+        System.out.println("\n=== СРЕДНИЕ ПОКАЗАТЕЛИ ===");
+        System.out.println("Вставка (10000 операций):");
+        System.out.printf("  Среднее время: %.2f нс%n", (double) totalInsertTime / 10000);
+        System.out.printf("  Среднее сравнений: %.2f%n", (double) totalInsertComparisons / 10000);
+        System.out.printf("  Среднее присваиваний: %.2f%n", (double) totalInsertAssignments / 10000);
+
+        System.out.println("\nПоиск (100 операций):");
+        System.out.printf("  Среднее время: %.2f нс%n", (double) totalSearchTime / 100);
+        System.out.printf("  Среднее сравнений: %.2f%n", (double) totalSearchComparisons / 100);
+        System.out.printf("  Среднее присваиваний: %.2f%n", (double) totalSearchAssignments / 100);
+
+        System.out.println("\nУдаление (1000 операций):");
+        System.out.printf("  Среднее время: %.2f нс%n", (double) totalDeleteTime / 1000);
+        System.out.printf("  Среднее сравнений: %.2f%n", (double) totalDeleteComparisons / 1000);
+        System.out.printf("  Среднее присваиваний: %.2f%n", (double) totalDeleteAssignments / 1000);
+    }
+}
